@@ -1,0 +1,48 @@
+# Real-Time FinTech Transaction & Incremental CDC Lakehouse
+
+An end-to-end real-time streaming and incremental Change Data Capture (CDC) data engineering pipeline built on **Azure Databricks** using **Spark Structured Streaming**, **Databricks Auto Loader (`cloudFiles`)**, **Delta Lake (`MERGE` / SCD Type 2)**, and **Unity Catalog**.
+
+---
+
+## Architecture Overview
+
+```text
+[Live Payment & Account CDC Producer] 
+           │ (JSON Micro-Batches)
+           ▼
+[Unity Catalog Landing Volumes (ADLS / Cloud Storage)]
+           │
+           ▼  (Auto Loader + Schema Evolution)
+[Bronze Layer: Raw Append-Only Delta Tables]
+           │
+           ├──► [Silver Transactions: Watermarking (5 min) + Txn Deduplication]
+           └──► [Silver Account Dim: Incremental Delta MERGE + SCD Type 2]
+                          │
+                          ▼  (5-Minute Tumbling Window Aggregations)
+            [Gold Layer: Real-Time Transaction & Velocity Metrics]
+```
+
+---
+
+## Tech Stack
+* **Compute & Processing:** Azure Databricks, Apache Spark, PySpark, Spark Structured Streaming
+* **Ingestion & Storage:** Databricks Auto Loader (`cloudFiles`), Delta Lake, Unity Catalog (Catalogs, Schemas, Volumes)
+* **Data Modeling & CDC:** Medallion Architecture (Bronze, Silver, Gold), Delta `MERGE`, SCD Type 2, Watermarking, Windowed Aggregations
+* **Orchestration:** Databricks Workflows (File Arrival & Micro-Batch Triggers)
+
+---
+
+## Key Engineering Highlights
+1. **Incremental Streaming Ingestion (Bronze):** Configured Databricks Auto Loader (`cloudFiles`) with checkpoint tracking and `addNewColumns` schema evolution to continuously ingest live payment JSON micro-batches without full reloads or schema failures.
+2. **Late-Arriving Data & Deduplication (Silver):** Applied event-time watermarking (`5 minutes`) and `dropDuplicates()` on `txn_id` to handle out-of-order payment events accurately.
+3. **SCD Type 2 Account History Tracking (Silver):** Built an idempotent `foreachBatch` upsert pipeline using `DeltaTable.merge()` to expire outdated customer account risk tiers and locations (`is_current = false`) and insert new active versions (`is_current = true`).
+4. **Real-Time Velocity & Volume Aggregations (Gold):** Implemented 5-minute tumbling window aggregations by merchant category to monitor live transaction velocity, active accounts, and total payment volume.
+
+---
+
+## Repository Structure
+* `notebooks/01_setup_environment.sql` — Creates Unity Catalog catalog, Medallion schemas, and managed storage volumes.
+* `notebooks/02_transaction_generator.py` — Simulates real-time FinTech payment transactions (`approved`, `declined`, `flagged`) and customer account CDC updates.
+* `notebooks/03_bronze_autoloader.py` — Streams raw JSON files into Bronze Delta tables using Auto Loader with schema evolution.
+* `notebooks/04_silver_watermark_scd2.py` — Performs watermarked deduplication on transactions and SCD Type 2 `Delta MERGE` on customer accounts.
+* `notebooks/05_gold_aggregations.py` — Computes 5-minute windowed transaction metrics for downstream monitoring dashboards.
