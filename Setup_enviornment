@@ -1,0 +1,8 @@
+CREATE CATALOG IF NOT EXISTS fintech_lakehouse;
+CREATE SCHEMA IF NOT EXISTS fintech_lakehouse.bronze;
+CREATE SCHEMA IF NOT EXISTS fintech_lakehouse.silver;
+CREATE SCHEMA IF NOT EXISTS fintech_lakehouse.gold;
+
+CREATE VOLUME IF NOT EXISTS fintech_lakehouse.bronze.landing_txns;
+CREATE VOLUME IF NOT EXISTS fintech_lakehouse.bronze.landing_accounts;
+CREATE VOLUME IF NOT EXISTS fintech_lakehouse.bronze.checkpoints;
